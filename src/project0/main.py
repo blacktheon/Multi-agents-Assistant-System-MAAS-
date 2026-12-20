@@ -351,7 +351,7 @@ async def _run(settings: Settings) -> None:
         load_intelligence_persona,
     )
     from project0.agents.registry import register_intelligence
-    from project0.intelligence.twitterapi_io import TwitterApiIoSource
+    from project0.intelligence.twitterapi_io import SorsaTimelineSource, TwitterApiIoSource
     from project0.intelligence.watchlist import load_watchlist
 
     intelligence_persona = load_intelligence_persona(Path("prompts/intelligence.md"))
@@ -367,11 +367,13 @@ async def _run(settings: Settings) -> None:
     web_config = WebConfig.from_toml_section(_intel_toml_data["web"])
 
     twitterapi_key = os.environ.get("TWITTERAPI_IO_API_KEY", "").strip()
-    if not twitterapi_key:
-        raise RuntimeError(
-            "TWITTERAPI_IO_API_KEY not set in environment — required by Intelligence agent (6d)"
-        )
-    twitter_source = TwitterApiIoSource(api_key=twitterapi_key)
+    sorsa_key = os.environ.get("SORSA_API_KEY", "").strip()
+    if sorsa_key:
+        twitter_source: TwitterApiIoSource = SorsaTimelineSource(api_key=sorsa_key)
+    elif twitterapi_key:
+        twitter_source = TwitterApiIoSource(api_key=twitterapi_key)
+    else:
+        raise RuntimeError("Intelligence needs SORSA_API_KEY or TWITTERAPI_IO_API_KEY")
 
     reports_dir = Path("data/intelligence/reports")
     reports_dir.mkdir(parents=True, exist_ok=True)
