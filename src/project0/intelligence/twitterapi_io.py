@@ -141,3 +141,56 @@ class TwitterApiIoSource:
             like_count=int(raw.get("likeCount") or 0),
             retweet_count=int(raw.get("retweetCount") or 0),
         )
+
+
+class SorsaTimelineSource(TwitterApiIoSource):
+    """One metered public page per handle. Reuse the existing Tweet model."""
+
+    def __init__(
+        self, *, api_key: str, timeout_seconds: float = 30.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._client = httpx.AsyncClient(
+            base_url="https://api.sorsa.io",
+            headers={"ApiKey": api_key},
+            timeout=timeout_seconds,
+            transport=transport,
+            follow_redirects=False,
+        )
+
+    async def fetch_user_timeline(
+        self, handle: str, *, since: datetime, max_results: int,
+    ) -> list[Tweet]:
+        handle = handle.lstrip("@")
+        if not handle or max_results <= 0:
+            return []
+        try:
+            response = await self._client.post(
+                "/v3/user-tweets", json={"username": handle, "with_replies": False},
+            )
+            if response.status_code != 200:
+                raise TwitterSourceError(f"HTTP {response.status_code} fetching {handle}")
+            data = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise TwitterSourceError(f"Sorsa request failed for {handle}") from exc
+        if not isinstance(data, dict) or not isinstance(data.get("tweets"), list):
+            raise TwitterSourceError(f"missing tweets array for {handle}")
+
+        posts: dict[str, Tweet] = {}
+        for row in data["tweets"]:
+            if not isinstance(row, dict) or row.get("is_reply") or row.get("retweeted_status"):
+                continue
+            tid, text = row.get("id"), row.get("full_text")
+            if not isinstance(tid, str) or not tid.isdigit() or not isinstance(text, str):
+                continue
+            try:
+                tweet = self._parse_tweet({
+                    "id": tid, "text": text, "createdAt": row["created_at"],
+                    "replyCount": row.get("reply_count"), "likeCount": row.get("likes_count"),
+                    "retweetCount": row.get("retweet_count"),
+                }, fallback_handle=handle)
+                if tweet.posted_at >= since and text.strip():
+                    posts.setdefault(tid, tweet)
+            except (KeyError, ValueError, TypeError):
+                continue
+        return sorted(posts.values(), key=lambda t: t.posted_at, reverse=True)[:max_results]
