@@ -29,7 +29,7 @@ The one you can just talk to.
 ### 顾瑾 · Intelligence
 Your personal tech-news briefer.
 
-- Ingests tweets from a curated watchlist of AI / tech accounts via twitterapi.io
+- Ingests tweets from a curated watchlist of AI / tech accounts using a read-only timeline source
 - Generates a **daily tech briefing** every morning at 10am using Claude Opus with extended thinking — clustered news items, importance ratings, source-tweet links, suggested new accounts to follow
 - Answers follow-up questions about the report in chat ("今天最要紧的是什么？", "昨天的 OpenAI 新闻是什么？") and cites her sources
 - Ships with a **web page** for reading the briefings on your phone over Tailscale — browsable history, thumbs up/down feedback, tap-to-open source tweets
@@ -70,7 +70,7 @@ Your agent-performance reviewer.
 - A Telegram account
 - A Google account (for calendar integration)
 - An Anthropic API key ([get one](https://console.anthropic.com))
-- A twitterapi.io API key ([get one](https://twitterapi.io))
+- A separate [Sorsa key](https://api.sorsa.io/migrate-from-twitterapi-io) for the Intelligence watchlist. TwitterAPI.io has discontinued service. Setting `SORSA_API_KEY` takes precedence and reads one metered page per handle per report. Older posts beyond that page are omitted. The legacy smoke script still targets TwitterAPI.io.
 - Tailscale installed on the server machine **and** your phone (free personal tier is fine)
 
 ### Step 1 — Clone and install
@@ -155,7 +155,7 @@ MANAGER_PULSE_CHAT_ID=-100123456789       # same as your allowed group id
 SUPERVISOR_PULSE_CHAT_ID=-100123456789
 
 # --- Intelligence (Step 6) ---
-TWITTERAPI_IO_API_KEY=...
+SORSA_API_KEY=...
 
 # --- Learning / Notion (Step 4) ---
 NOTION_INTERNAL_INTEGRATION_SECRET=ntn_...
@@ -389,7 +389,7 @@ MANAGER_PULSE_CHAT_ID=-100123456789
 SUPERVISOR_PULSE_CHAT_ID=-100123456789
 
 # Intelligence
-TWITTERAPI_IO_API_KEY=...
+SORSA_API_KEY=...
 
 # Notion (Learning agent)
 NOTION_INTERNAL_INTEGRATION_SECRET=ntn_...
