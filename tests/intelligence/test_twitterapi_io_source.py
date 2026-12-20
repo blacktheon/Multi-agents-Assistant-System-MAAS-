@@ -175,3 +175,30 @@ async def test_empty_timeline_returns_empty_list():
     )
     await src.aclose()
     assert tweets == []
+
+
+@pytest.mark.asyncio
+async def test_sorsa_timeline_preserves_ids_and_counts():
+    from project0.intelligence.twitterapi_io import SorsaTimelineSource
+
+    def handler(request):
+        assert request.method == "POST"
+        assert str(request.url) == "https://api.sorsa.io/v3/user-tweets"
+        assert request.headers["ApiKey"] == "test"
+        assert "x-api-key" not in request.headers
+        post = {
+            "id": "1999999999999999999", "full_text": "launch",
+            "created_at": "2026-04-15T03:17:00Z", "likes_count": 12,
+        }
+        return httpx.Response(200, json={"tweets": [post, post, dict(post, is_reply=True)]})
+
+    src = SorsaTimelineSource(api_key="test", transport=_mock_transport(handler))
+    try:
+        posts = await src.fetch_user_timeline(
+            "@lab", since=datetime(2026, 4, 15, tzinfo=UTC), max_results=5,
+        )
+        assert [p.tweet_id for p in posts] == ["1999999999999999999"]
+        assert posts[0].like_count == 12
+        assert posts[0].url == "https://x.com/lab/status/1999999999999999999"
+    finally:
+        await src.aclose()
